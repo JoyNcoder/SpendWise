@@ -326,7 +326,7 @@ class _TopBar extends StatelessWidget {
             onPressed: onToggleSound,
           ),
           _IconBtn(
-            icon: Icons.insights_outlined,
+            icon: Icons.query_stats,
             label: 'Analytics',
             onPressed: onAnalysis,
           ),
