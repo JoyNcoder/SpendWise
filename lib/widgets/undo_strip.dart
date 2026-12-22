@@ -77,6 +77,12 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
     value: 1.0,
   );
 
+  // Fade-in when the strip replaces the swiped row.
+  late final AnimationController _appear = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 160),
+  );
+
   bool _started = false;
   bool _done = false;
   bool _reduce = false;
@@ -95,6 +101,11 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
     if (_started) return;
     _started = true;
     _reduce = MediaQuery.of(context).disableAnimations;
+    if (_reduce) {
+      _appear.value = 1.0;
+    } else {
+      _appear.forward();
+    }
     _life.forward();
   }
 
@@ -114,6 +125,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _appear.dispose();
     _life.dispose();
     _size.dispose();
     super.dispose();
@@ -124,90 +136,94 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
     final e = widget.expense;
     final text = 'Deleted Tk ${formatTaka(e.amountTaka)} · ${e.category}';
 
-    return SizeTransition(
-      sizeFactor: _size,
-      alignment: Alignment.topCenter,
-      child: Padding(
-        // 4 + 48 + 4 = 56, the same height as an expense row, so nothing
-        // jumps when a row turns into a strip.
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Container(
-          height: 48,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: AppColors.datePill,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: AppColors.accent.withValues(alpha: 0.35),
-              width: 1,
+
+    return FadeTransition(
+      opacity: _appear,
+      child: SizeTransition(
+        sizeFactor: _size,
+        alignment: Alignment.topCenter,
+        child: Padding(
+          // 4 + 48 + 4 = 56, the same height as an expense row, so nothing
+          // jumps when a row turns into a strip.
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Container(
+            height: 48,
+            clipBehavior: Clip.antiAlias,
+            decoration: BoxDecoration(
+              color: AppColors.datePill,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.35),
+                width: 1,
+              ),
             ),
-          ),
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(left: 14),
-                        child: Semantics(
-                          liveRegion: true,
-                          label: '$text. Undo is available for '
-                              '${kUndoDuration.inSeconds} seconds.',
-                          excludeSemantics: true,
-                          child: Text(
-                            text,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: 'Inter',
-                              fontSize: 15,
-                              height: 1.2,
-                              color: AppColors.text,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.only(left: 14),
+                          child: Semantics(
+                            liveRegion: true,
+                            label: '$text. Undo is available for '
+                                '${kUndoDuration.inSeconds} seconds.',
+                            excludeSemantics: true,
+                            child: Text(
+                              text,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontFamily: 'Inter',
+                                fontSize: 15,
+                                height: 1.2,
+                                color: AppColors.text,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                    TextButton(
-                      onPressed: _undo,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(72, 48),
-                        foregroundColor: AppColors.accent,
-                      ),
-                      child: const Text(
-                        'Undo',
-                        style: TextStyle(
-                          fontFamily: 'Inter',
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                      TextButton(
+                        onPressed: _undo,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(72, 48),
+                          foregroundColor: AppColors.accent,
+                        ),
+                        child: const Text(
+                          'Undo',
+                          style: TextStyle(
+                            fontFamily: 'Inter',
+                            fontSize: 15,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              // Countdown line. Skipped when system animations are off.
-              if (!_reduce)
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: 3,
-                  child: ExcludeSemantics(
-                    child: AnimatedBuilder(
-                      animation: _life,
-                      builder: (context, _) => Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: 1.0 - _life.value,
-                          child: const ColoredBox(color: AppColors.accent),
+                // Countdown line. Skipped when system animations are off.
+                if (!_reduce)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: 3,
+                    child: ExcludeSemantics(
+                      child: AnimatedBuilder(
+                        animation: _life,
+                        builder: (context, _) => Align(
+                          alignment: Alignment.centerLeft,
+                          child: FractionallySizedBox(
+                            widthFactor: 1.0 - _life.value,
+                            child: const ColoredBox(color: AppColors.accent),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

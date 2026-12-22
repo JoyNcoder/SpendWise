@@ -140,6 +140,7 @@ class _TodaySheetState extends State<_TodaySheet> {
                   return Dismissible(
                     key: ValueKey(e.id),
                     direction: DismissDirection.horizontal,
+                    resizeDuration: null, // no shrink: the Undo strip takes over the same space
                     onDismissed: (_) => _delete(e),
                     background: Container(
                       color: AppColors.danger,
