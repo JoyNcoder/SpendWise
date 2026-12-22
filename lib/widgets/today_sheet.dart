@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -7,7 +5,7 @@ import '../models/expense.dart';
 import '../state/today_state.dart';
 import '../theme/app_theme.dart';
 import 'expense_edit_sheet.dart';
-import 'undo_bar.dart';
+import 'undo_strip.dart';
 import '../utils/format.dart';
 
 /// Opens the "Today so far" list. It reads live data from TodayState, so
@@ -35,39 +33,24 @@ class _TodaySheet extends StatefulWidget {
 class _TodaySheetState extends State<_TodaySheet> {
   static const _inter = TextStyle(fontFamily: 'Inter', height: 1.2);
 
-  final Set<int> _hidden = {};
-  Expense? _undoable;
-  Expense? _lastDeleted;
-  Timer? _undoTimer;
+  // Deleted rows that are still showing an Undo strip.
+  final _pending = PendingDeletes();
 
-  @override
-  void dispose() {
-    _undoTimer?.cancel();
-    super.dispose();
-  }
-
+  /// The delete happens at once. The row stays in the list as an Undo strip.
   Future<void> _delete(Expense e) async {
-    setState(() {
-      _hidden.add(e.id!);
-      _undoable = e;
-      _lastDeleted = e;
-    });
-    _undoTimer?.cancel();
-    _undoTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _undoable = null);
-    });
+    setState(() => _pending.add(e));
     await context.read<TodayState>().deleteExpense(e);
   }
 
-  Future<void> _undo() async {
-    final e = _undoable;
-    if (e == null) return;
-    _undoTimer?.cancel();
-    setState(() {
-      _undoable = null;
-      _hidden.remove(e.id);
-    });
+  /// Puts the row back. The strip is removed after the restore, so the spot
+  /// is never empty in between.
+  Future<void> _undo(Expense e) async {
     await context.read<TodayState>().undoDelete(e);
+    if (mounted) setState(() => _pending.remove(e.id));
+  }
+
+  void _expired(Expense e) {
+    if (mounted) setState(() => _pending.remove(e.id));
   }
 
   Future<void> _edit(Expense e) async {
@@ -87,13 +70,16 @@ class _TodaySheetState extends State<_TodaySheet> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<TodayState>();
-    final expenses =
-    s.todayExpenses.where((e) => !_hidden.contains(e.id)).toList();
-    final total = expenses.fold<int>(0, (a, e) => a + e.amountTaka);
+    // Real rows plus the Undo strips, in the right order.
+    final expenses = _pending.merge(s.todayExpenses);
+    // Deleted rows do not count toward the total.
+    final total = expenses
+        .where((e) => !_pending.contains(e.id))
+        .fold<int>(0, (a, e) => a + e.amountTaka);
     final emojiByName = {for (final c in s.categories) c.name: c.emoji};
     final maxListHeight = MediaQuery.of(context).size.height * 0.55;
 
-    final content = Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -112,6 +98,14 @@ class _TodaySheetState extends State<_TodaySheet> {
           const SizedBox(height: 12),
           Text('Today so far',
               style: AppTheme.serif(22).copyWith(height: 1.1)),
+          const SizedBox(height: 4),
+          if (expenses.isNotEmpty)
+            ExcludeSemantics(
+              child: Text(
+                'Tap to edit · Swipe to delete',
+                style: _inter.copyWith(fontSize: 13, color: AppColors.textMuted),
+              ),
+            ),
           const SizedBox(height: 8),
           if (expenses.isEmpty)
             Padding(
@@ -132,6 +126,17 @@ class _TodaySheetState extends State<_TodaySheet> {
                 const Divider(height: 1, color: AppColors.border),
                 itemBuilder: (_, i) {
                   final e = expenses[i];
+
+                  // A deleted row: Undo strip in the same spot.
+                  if (_pending.contains(e.id)) {
+                    return UndoStrip(
+                      key: ValueKey('undo-${e.id}'),
+                      expense: e,
+                      onUndo: () => _undo(e),
+                      onExpired: () => _expired(e),
+                    );
+                  }
+
                   return Dismissible(
                     key: ValueKey(e.id),
                     direction: DismissDirection.horizontal,
@@ -222,31 +227,6 @@ class _TodaySheetState extends State<_TodaySheet> {
           ),
         ],
       ),
-    );
-
-    return Stack(
-      children: [
-        content,
-        // Floats just above the Total row, so the sheet never changes size.
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 68,
-          child: IgnorePointer(
-            ignoring: _undoable == null,
-            child: AnimatedSlide(
-              offset: _undoable == null ? const Offset(0, 0.3) : Offset.zero,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              child: AnimatedOpacity(
-                opacity: _undoable == null ? 0 : 1,
-                duration: const Duration(milliseconds: 160),
-                child: UndoBar(expense: _lastDeleted, onUndo: _undo),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

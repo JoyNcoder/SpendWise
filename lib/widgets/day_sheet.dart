@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -10,7 +8,7 @@ import '../state/calendar_state.dart';
 import '../state/today_state.dart';
 import '../theme/app_theme.dart';
 import 'expense_edit_sheet.dart';
-import 'undo_bar.dart';
+import 'undo_strip.dart';
 import '../utils/format.dart';
 
 /// Opens the list for one past day.
@@ -44,40 +42,24 @@ class _DaySheet extends StatefulWidget {
 class _DaySheetState extends State<_DaySheet> {
   static const _inter = TextStyle(fontFamily: 'Inter', height: 1.2);
 
-  // Rows swiped away. Hidden at once, so the list never shows a dismissed row.
-  final Set<int> _hidden = {};
-  Expense? _undoable;
-  Expense? _lastDeleted; // kept so the bar text stays during the fade-out
-  Timer? _undoTimer;
+  // Deleted rows that are still showing an Undo strip.
+  final _pending = PendingDeletes();
 
-  @override
-  void dispose() {
-    _undoTimer?.cancel();
-    super.dispose();
-  }
-
+  /// The delete happens at once. The row stays in the list as an Undo strip.
   Future<void> _delete(Expense e) async {
-    setState(() {
-      _hidden.add(e.id!);
-      _undoable = e;
-      _lastDeleted = e;
-    });
-    _undoTimer?.cancel();
-    _undoTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted) setState(() => _undoable = null);
-    });
+    setState(() => _pending.add(e));
     await context.read<CalendarState>().deleteExpense(e);
   }
 
-  Future<void> _undo() async {
-    final e = _undoable;
-    if (e == null) return;
-    _undoTimer?.cancel();
-    setState(() {
-      _undoable = null;
-      _hidden.remove(e.id);
-    });
+  /// Puts the row back. The strip is removed after the restore, so the spot
+  /// is never empty in between.
+  Future<void> _undo(Expense e) async {
     await context.read<CalendarState>().undoDelete(e);
+    if (mounted) setState(() => _pending.remove(e.id));
+  }
+
+  void _expired(Expense e) {
+    if (mounted) setState(() => _pending.remove(e.id));
   }
 
   Future<void> _add() async {
@@ -111,13 +93,16 @@ class _DaySheetState extends State<_DaySheet> {
   @override
   Widget build(BuildContext context) {
     final s = context.watch<CalendarState>();
-    final expenses =
-    s.dayExpenses.where((e) => !_hidden.contains(e.id)).toList();
-    final total = expenses.fold<int>(0, (a, e) => a + e.amountTaka);
+    // Real rows plus the Undo strips, in the right order.
+    final expenses = _pending.merge(s.dayExpenses);
+    // Deleted rows do not count toward the total.
+    final total = expenses
+        .where((e) => !_pending.contains(e.id))
+        .fold<int>(0, (a, e) => a + e.amountTaka);
     final emojiByName = {for (final c in widget.categories) c.name: c.emoji};
     final maxListHeight = MediaQuery.of(context).size.height * 0.45;
 
-    final content = Padding(
+    return Padding(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -136,6 +121,14 @@ class _DaySheetState extends State<_DaySheet> {
           const SizedBox(height: 12),
           Text(formatDate(widget.date),
               style: AppTheme.serif(22).copyWith(height: 1.1)),
+          const SizedBox(height: 4),
+          if (expenses.isNotEmpty)
+            ExcludeSemantics(
+              child: Text(
+                'Tap to edit · Swipe to delete',
+                style: _inter.copyWith(fontSize: 13, color: AppColors.textMuted),
+              ),
+            ),
           const SizedBox(height: 8),
           if (expenses.isEmpty)
             Padding(
@@ -156,6 +149,17 @@ class _DaySheetState extends State<_DaySheet> {
                 const Divider(height: 1, color: AppColors.border),
                 itemBuilder: (_, i) {
                   final e = expenses[i];
+
+                  // A deleted row: Undo strip in the same spot.
+                  if (_pending.contains(e.id)) {
+                    return UndoStrip(
+                      key: ValueKey('undo-${e.id}'),
+                      expense: e,
+                      onUndo: () => _undo(e),
+                      onExpired: () => _expired(e),
+                    );
+                  }
+
                   return Dismissible(
                     key: ValueKey(e.id),
                     direction: DismissDirection.horizontal,
@@ -164,13 +168,15 @@ class _DaySheetState extends State<_DaySheet> {
                       color: AppColors.danger,
                       alignment: Alignment.centerLeft,
                       padding: const EdgeInsets.only(left: 20),
-                      child: const Icon(Icons.delete_outline, color: Colors.white, size: 26),
+                      child: const Icon(Icons.delete_outline,
+                          color: Colors.white, size: 26),
                     ),
                     secondaryBackground: Container(
                       color: AppColors.danger,
                       alignment: Alignment.centerRight,
                       padding: const EdgeInsets.only(right: 20),
-                      child: const Icon(Icons.delete_outline, color: Colors.white, size: 26),
+                      child: const Icon(Icons.delete_outline,
+                          color: Colors.white, size: 26),
                     ),
                     child: Semantics(
                       button: true,
@@ -211,7 +217,7 @@ class _DaySheetState extends State<_DaySheet> {
                                     ],
                                   ),
                                 ),
-                                Text('Tk ${e.amountTaka}',
+                                Text('Tk ${formatTaka(e.amountTaka)}',
                                     style: AppTheme.serif(20)
                                         .copyWith(height: 1.0)),
                               ],
@@ -262,31 +268,6 @@ class _DaySheetState extends State<_DaySheet> {
           ),
         ],
       ),
-    );
-
-    return Stack(
-      children: [
-        content,
-        // Floats over the Add button area, so the sheet never changes size.
-        Positioned(
-          left: 16,
-          right: 16,
-          bottom: 16,
-          child: IgnorePointer(
-            ignoring: _undoable == null,
-            child: AnimatedSlide(
-              offset: _undoable == null ? const Offset(0, 0.3) : Offset.zero,
-              duration: const Duration(milliseconds: 160),
-              curve: Curves.easeOut,
-              child: AnimatedOpacity(
-                opacity: _undoable == null ? 0 : 1,
-                duration: const Duration(milliseconds: 160),
-                child: UndoBar(expense: _lastDeleted, onUndo: _undo),
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 }

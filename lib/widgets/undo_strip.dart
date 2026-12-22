@@ -126,7 +126,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
 
     return SizeTransition(
       sizeFactor: _size,
-      axisAlignment: -1,
+      alignment: Alignment.topCenter,
       child: Padding(
         // 4 + 48 + 4 = 56, the same height as an expense row, so nothing
         // jumps when a row turns into a strip.
@@ -135,8 +135,12 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
           height: 48,
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(
-            color: AppColors.text,
+            color: AppColors.datePill,
             borderRadius: BorderRadius.circular(12),
+            border: Border.all(
+              color: AppColors.accent.withValues(alpha: 0.35),
+              width: 1,
+            ),
           ),
           child: Stack(
             children: [
@@ -159,7 +163,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
                               fontFamily: 'Inter',
                               fontSize: 15,
                               height: 1.2,
-                              color: Colors.white,
+                              color: AppColors.text,
                             ),
                           ),
                         ),
@@ -169,7 +173,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
                       onPressed: _undo,
                       style: TextButton.styleFrom(
                         minimumSize: const Size(72, 48),
-                        foregroundColor: AppColors.datePill,
+                        foregroundColor: AppColors.accent,
                       ),
                       child: const Text(
                         'Undo',
@@ -197,7 +201,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
                         alignment: Alignment.centerLeft,
                         child: FractionallySizedBox(
                           widthFactor: 1.0 - _life.value,
-                          child: const ColoredBox(color: AppColors.datePill),
+                          child: const ColoredBox(color: AppColors.accent),
                         ),
                       ),
                     ),

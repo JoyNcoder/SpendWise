@@ -38,7 +38,7 @@ Future<void> showCategorySheet(
     context: context,
     isScrollControlled: true,
     useSafeArea: false,
-    enableDrag: false,
+    enableDrag: true,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x661E2420),
     constraints: BoxConstraints(minHeight: height, maxHeight: height),
@@ -249,9 +249,33 @@ class _CategorySheetState extends State<_CategorySheet> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          // ---- Handle: drag the sheet down to close it, or tap it ----
+          Semantics(
+            button: true,
+            label: 'Close. Drag down or tap to close the list.',
+            excludeSemantics: true,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => Navigator.of(context).pop(),
+              child: SizedBox(
+                height: 48, // touch area. The bar itself is small.
+                child: Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AnalysisColors.textMuted,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+
           // ---- Pinned part: never scrolls ----
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
