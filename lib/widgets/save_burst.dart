@@ -91,11 +91,21 @@ class _BurstPainter extends CustomPainter {
     final length = _lineLength * (1 - 0.3 * t);
 
     final rect = (Offset.zero & size).inflate(_inflate);
+    final r = cornerRadius + _inflate;
+    final rad = Radius.circular(r);
+    // Starts at the top center and runs clockwise, so equal spacing
+    // gives a pattern that mirrors left/right and top/bottom.
     final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-        rect,
-        Radius.circular(cornerRadius + _inflate),
-      ));
+      ..moveTo(rect.center.dx, rect.top)
+      ..lineTo(rect.right - r, rect.top)
+      ..arcToPoint(Offset(rect.right, rect.top + r), radius: rad)
+      ..lineTo(rect.right, rect.bottom - r)
+      ..arcToPoint(Offset(rect.right - r, rect.bottom), radius: rad)
+      ..lineTo(rect.left + r, rect.bottom)
+      ..arcToPoint(Offset(rect.left, rect.bottom - r), radius: rad)
+      ..lineTo(rect.left, rect.top + r)
+      ..arcToPoint(Offset(rect.left + r, rect.top), radius: rad)
+      ..close();
     final center = rect.center;
 
     final paint = Paint()
