@@ -1,3 +1,6 @@
+import 'package:provider/provider.dart';
+import '../models/category.dart';
+import '../state/today_state.dart';
 import 'package:flutter/material.dart';
 
 import '../models/expense.dart';
@@ -134,7 +137,7 @@ class _UndoStripState extends State<UndoStrip> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final e = widget.expense;
-    final text = 'Deleted Tk ${formatTaka(e.amountTaka)} · ${e.category}';
+    final text = 'Deleted Tk ${formatTaka(e.amountTaka)} · ${shownName(e.category, context.read<TodayState>().categories)}';
 
 
     return FadeTransition(
