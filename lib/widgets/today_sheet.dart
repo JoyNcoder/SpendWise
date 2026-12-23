@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../models/category.dart';
 import '../models/expense.dart';
 import '../state/today_state.dart';
 import '../theme/app_theme.dart';
@@ -158,7 +159,7 @@ class _TodaySheetState extends State<_TodaySheet> {
                     ),
                     child: Semantics(
                       button: true,
-                      label: '${e.category}, Tk ${formatTaka(e.amountTaka)}, '
+                      label: '${shownName(e.category, s.categories)}, Tk ${formatTaka(e.amountTaka)}, '
                           '${formatTime(e.createdAt)}. Tap to edit. '
                           'Swipe left or right to delete.',
                       excludeSemantics: true,
@@ -173,7 +174,7 @@ class _TodaySheetState extends State<_TodaySheet> {
                                 SizedBox(
                                   width: 36,
                                   child: Text(
-                                    emojiByName[e.category] ?? '',
+                                    emojiByName[e.category] ?? customEmoji,
                                     style: const TextStyle(
                                         fontSize: 22, height: 1.0),
                                   ),
@@ -183,7 +184,7 @@ class _TodaySheetState extends State<_TodaySheet> {
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                     children: [
-                                      Text(e.category,
+                                      Text(shownName(e.category, s.categories),
                                           style: _inter.copyWith(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w600,

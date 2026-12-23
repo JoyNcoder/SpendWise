@@ -181,7 +181,7 @@ class _DaySheetState extends State<_DaySheet> {
                     ),
                     child: Semantics(
                       button: true,
-                      label: '${e.category}, Tk ${formatTaka(e.amountTaka)}, '
+                      label: '${shownName(e.category, widget.categories)}, Tk ${formatTaka(e.amountTaka)}, '
                           '${formatTime(e.createdAt)}. Tap to edit. '
                           'Swipe left or right to delete.',
                       excludeSemantics: true,
@@ -196,7 +196,7 @@ class _DaySheetState extends State<_DaySheet> {
                                 SizedBox(
                                   width: 36,
                                   child: Text(
-                                    emojiByName[e.category] ?? '',
+                                    emojiByName[e.category] ?? customEmoji,
                                     style: const TextStyle(
                                         fontSize: 22, height: 1.0),
                                   ),
@@ -206,7 +206,7 @@ class _DaySheetState extends State<_DaySheet> {
                                     crossAxisAlignment:
                                     CrossAxisAlignment.start,
                                     children: [
-                                      Text(e.category,
+                                      Text(shownName(e.category, widget.categories),
                                           style: _inter.copyWith(
                                               fontSize: 16,
                                               fontWeight: FontWeight.w600,

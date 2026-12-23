@@ -42,6 +42,32 @@ class TodayState extends ChangeNotifier with WidgetsBindingObserver {
   //debug
   ExpenseRepository get repo => _repo;
 
+  Future<void> addCategory({
+    required String name,
+    required String emoji,
+    required int slotIndex,
+  }) async {
+    await _repo.addCategory(name: name, emoji: emoji, slotIndex: slotIndex);
+    _categories = await _repo.getCategories();
+    notifyListeners();
+  }
+
+  Future<void> deleteCategory(Category c) async {
+    if (c.id == null) return;
+    await _repo.deleteCategory(c.id!);
+    _categories = await _repo.getCategories();
+    // Falls back to Others.
+    if (_selectedCategory == c.name) _selectedCategory = null;
+    notifyListeners();
+  }
+
+  Future<void> moveCategory(Category c, int slot) async {
+    if (c.id == null || c.slotIndex == slot) return;
+    await _repo.swapSlots(c.slotIndex, slot);
+    _categories = await _repo.getCategories();
+    notifyListeners();
+  }
+
   // ---- loading ----
   Future<void> load() async {
     _categories = await _repo.getCategories();

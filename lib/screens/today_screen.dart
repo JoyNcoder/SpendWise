@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../state/today_state.dart';
 import '../theme/app_theme.dart';
 import '../widgets/frame_grid.dart';
+import '../widgets/category_drag.dart';
 import '../widgets/type_it_dialog.dart';
 import '../widgets/today_sheet.dart';
 import '../widgets/save_burst.dart';
@@ -13,6 +14,8 @@ import '../services/sound_service.dart';
 import '../theme/note_colors.dart';
 import '../services/app_clock.dart';
 import 'calendar_screen.dart';
+import 'help_screen.dart';
+import 'new_category_screen.dart';
 import 'analysis_screen.dart';
 import '../state/analysis_state.dart';
 import '../state/calendar_state.dart';
@@ -215,12 +218,11 @@ class _TodayScreenState extends State<TodayScreen>
                               .playCategory(enabled: s.soundOn);
                           s.selectCategory(name);
                         },
-                        onPlus: () =>
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                  content:
-                                  Text('Custom categories are coming soon')),
-                            ),
+                        onPlus: (slot) => Navigator.of(context).push(
+                          MaterialPageRoute(
+                              builder: (_) => NewCategoryScreen(slotIndex: slot)),
+                        ),
+                        onMove: s.moveCategory,
                         onNote: (v) {
                           _endSaved();
                           SoundService.instance
@@ -236,15 +238,17 @@ class _TodayScreenState extends State<TodayScreen>
                         },
                       ),
                       const SizedBox(height: 8),
-                      _SaveButton(
-                        total: s.total,
-                        enabled: s.canSave,
-                        saved: _saved,
-                        savedMessage: _savedMessage,
-                        animate: !reduce,
-                        burst: _burst,
-                        burstFade: _burstFade,
-                        onPressed: () => _onSavePressed(s),
+                      DeleteDropSlot(
+                        child: _SaveButton(
+                          total: s.total,
+                          enabled: s.canSave,
+                          saved: _saved,
+                          savedMessage: _savedMessage,
+                          animate: !reduce,
+                          burst: _burst,
+                          burstFade: _burstFade,
+                          onPressed: () => _onSavePressed(s),
+                        ),
                       ),
                       const SizedBox(height: 8),
                     ],
@@ -312,12 +316,23 @@ class _TopBar extends StatelessWidget {
                     color: AppColors.datePill,
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text(
-                    date,
-                    style: _inter(size: 13, weight: FontWeight.w600),
+                  // Shrinks on narrow phones, now that there are 4 buttons.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      date,
+                      style: _inter(size: 13, weight: FontWeight.w600),
+                    ),
                   ),
                 ),
               ],
+            ),
+          ),
+          _IconBtn(
+            icon: Icons.help_outline,
+            label: 'How it works',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const HelpScreen()),
             ),
           ),
           _IconBtn(

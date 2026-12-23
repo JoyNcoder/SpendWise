@@ -93,7 +93,7 @@ class CalendarScreen extends StatelessWidget {
                                 ),
                               ),
                               const SizedBox(width: 8),
-                              Text('Calendar', style: _serif(30)),
+                              Text('Looking back...', style: _serif(26)),
                             ],
                           ),
                         ),

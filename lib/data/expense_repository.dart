@@ -42,6 +42,37 @@ class ExpenseRepository {
     return db.delete('expenses', where: 'is_test = 1');
   }
 
+  Future<void> addCategory({
+    required String name,
+    required String emoji,
+    required int slotIndex,
+  }) async {
+    final db = await _appDb.database;
+    await db.insert(
+      'categories',
+      Category(name: name.trim(), emoji: emoji, slotIndex: slotIndex).toMap()
+        ..remove('id'),
+    );
+  }
+
+  /// Swaps the category in slot [from] with the one in slot [to].
+  Future<void> swapSlots(int from, int to) async {
+    final db = await _appDb.database;
+    await db.rawUpdate(
+      'UPDATE categories SET slot_index = CASE slot_index WHEN ? THEN ? ELSE ? END '
+      'WHERE slot_index IN (?, ?)',
+      [from, to, from, from, to],
+    );
+  }
+
+  /// Removes a user-made category (bottom row, slots 11-13). Built-ins are
+  /// never touched, and neither are the expenses saved under the name.
+  Future<void> deleteCategory(int id) async {
+    final db = await _appDb.database;
+    await db.delete('categories',
+        where: 'id = ? AND slot_index >= 11', whereArgs: [id]);
+  }
+
   Future<List<Category>> getCategories() async {
     final db = await _appDb.database;
     final rows = await db.query('categories', orderBy: 'slot_index');
@@ -198,11 +229,16 @@ class ExpenseRepository {
   Future<List<Expense>> expensesForCategory(
       String category, DateTime start, DateTime end) async {
     final db = await _appDb.database;
+    // "Custom" means every name that no longer has a category.
+    final custom = category == customName;
+    final match = custom
+        ? 'category NOT IN (SELECT name FROM categories)'
+        : 'category = ?';
     final rows = await db.query(
       'expenses',
-      where: 'category = ? AND created_at >= ? AND created_at < ?',
+      where: '$match AND created_at >= ? AND created_at < ?',
       whereArgs: [
-        category,
+        if (!custom) category,
         start.millisecondsSinceEpoch,
         end.millisecondsSinceEpoch,
       ],

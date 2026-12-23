@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../models/category.dart';
 import '../theme/app_theme.dart';
 import '../theme/note_colors.dart';
+import 'category_drag.dart';
 
 // STEP 5 + 6: the 5 x 6 frame.
 // Columns: 48 | 3 equal (flexible) | 48.  Rows: 48 | 60 | 60 | 60 | 60 | 48.
@@ -14,7 +15,9 @@ import '../theme/note_colors.dart';
 //   0-2   top row, left to right
 //   3-6   left column, top to bottom
 //   7-10  right column, top to bottom (10 = bottom-right)
-//   11-13 bottom row, left to right (dashed "+" for now)
+//   11-13 bottom row, left to right
+// Built-ins (0-10) can be dragged to swap places. The bottom row stays put;
+// its empty slots show a dashed "+".
 // The four corners stay empty.
 
 const double kGap = 8;
@@ -30,6 +33,7 @@ class FrameGrid extends StatelessWidget {
     required this.selectedCategory,
     required this.onCategory,
     required this.onPlus,
+    required this.onMove,
     required this.onNote,
     required this.onUndo,
     required this.onTypeIt,
@@ -38,7 +42,8 @@ class FrameGrid extends StatelessWidget {
   final List<Category> categories;
   final String? selectedCategory;
   final ValueChanged<String> onCategory;
-  final VoidCallback onPlus;
+  final ValueChanged<int> onPlus; // slot index
+  final void Function(Category category, int slot) onMove;
   final ValueChanged<int> onNote;
   final VoidCallback onUndo;
   final VoidCallback onTypeIt;
@@ -75,19 +80,21 @@ class FrameGrid extends StatelessWidget {
     if (slot == null) return const SizedBox.shrink();
 
     final cat = bySlot[slot];
-    final Widget child;
-    if (cat != null) {
-      child = CategoryButton(
-        category: cat,
-        selected: cat.name == selectedCategory,
-        onTap: () => onCategory(cat.name),
-      );
-    } else if (slot >= 11) {
-      child = PlusSlot(onTap: onPlus);
-    } else {
-      child = const SizedBox.shrink();
+    final Widget child = cat == null
+        ? PlusSlot(onTap: () => onPlus(slot))
+        : DraggableCategory(
+            category: cat,
+            child: CategoryButton(
+              category: cat,
+              selected: cat.name == selectedCategory,
+              onTap: () => onCategory(cat.name),
+            ),
+          );
+    // The bottom row takes no drops.
+    if (slot >= 11) {
+      return Center(child: SizedBox(width: 48, height: 48, child: child));
     }
-    return Center(child: SizedBox(width: 48, height: 48, child: child));
+    return CategorySlot(index: slot, onMove: onMove, child: child);
   }
 
   @override
@@ -184,7 +191,7 @@ class PlusSlot extends StatelessWidget {
     return PressScale(
       child: Semantics(
         button: true,
-        label: 'Add category, coming soon',
+        label: 'Add category',
         excludeSemantics: true,
         child: Material(
           color: Colors.transparent,

@@ -163,7 +163,7 @@ class _ExpenseEditSheetState extends State<_ExpenseEditSheet> {
                 child: Text(
                   _category == null
                       ? 'No category picked: saved as Others.'
-                      : '$_category is picked.',
+                      : '${shownName(_category!, widget.categories)} is picked.',
                   style: const TextStyle(
                     fontFamily: 'Inter',
                     fontSize: 14,
