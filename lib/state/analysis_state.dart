@@ -1,6 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart' hide Category;
 
 import '../data/expense_repository.dart';
+import '../models/category.dart';
 import '../services/app_clock.dart';
 import '../utils/date_range.dart';
 
@@ -46,8 +47,8 @@ class AnalysisState extends ChangeNotifier {
     return _target.isAfter(DateTime(e.year, e.month));
   }
 
-  /// Emoji from the categories table. 📦 if the name is not found.
-  String emojiFor(String name) => _emojiByName[name] ?? '📦';
+  /// Emoji from the categories table. ❓ if the name is not found.
+  String emojiFor(String name) => _emojiByName[name] ?? customEmoji;
 
   /// round(amount / total * 100). "<1%" if above 0 but rounds to 0.
   String percentLabel(CategoryTotal item) {
@@ -79,8 +80,9 @@ class AnalysisState extends ChangeNotifier {
     final token = ++_loadToken;
     final range = monthRange(month);
 
-    final spent = await _repo.categoryTotals(range.start, range.end);
+    final rows = await _repo.categoryTotals(range.start, range.end);
     final cats = await _repo.getCategories();
+    final spent = _mergeDeleted(rows, cats);
 
     if (_disposed || token != _loadToken) return;
 
@@ -101,6 +103,26 @@ class AnalysisState extends ChangeNotifier {
     _selected = spent.isEmpty ? null : spent.first.category;
     _loading = false;
     notifyListeners();
+  }
+
+  /// All deleted categories become one "Custom" item, biggest first.
+  List<CategoryTotal> _mergeDeleted(
+      List<CategoryTotal> rows, List<Category> cats) {
+    final merged = <String, CategoryTotal>{};
+    for (final r in rows) {
+      final name = shownName(r.category, cats);
+      final old = merged[name];
+      merged[name] = CategoryTotal(
+        category: name,
+        total: r.total + (old?.total ?? 0),
+        count: r.count + (old?.count ?? 0),
+      );
+    }
+    return merged.values.toList()
+      ..sort((a, b) {
+        final byTotal = b.total.compareTo(a.total);
+        return byTotal != 0 ? byTotal : a.category.compareTo(b.category);
+      });
   }
 
   // ---- selection ----
